@@ -1,0 +1,22 @@
+apiVersion: launchready.dev/v1alpha1
+service:
+  name: x
+  owner: y
+  tier: tier-9
+slis:
+  - id: a
+    type: availability
+    signal: s
+slos:
+  - id: o
+    sli: missing
+    target: 99
+alerts:
+  - id: crit
+    kind: symptom
+    severity: critical
+    action: page
+    route: r
+    condition:
+      type: threshold
+      expr: e

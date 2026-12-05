@@ -1,0 +1,81 @@
+apiVersion: launchready.dev/v1alpha1
+service:
+  name: checkout
+  owner: payments
+  tier: tier-0
+  dependencies: [payments-db, ledger]
+  environments: [staging, production]
+  links:
+    repo: https://github.com/example/checkout
+slis:
+  - id: http-errors
+    type: error-ratio
+    signal: http.server.request.duration
+    filters:
+      http.route: /pay
+      http.request.method: POST
+    good: http.response.status_code < 500
+    total: all requests
+  - id: http-latency
+    type: latency
+    signal: http.server.request.duration
+    percentile: 99
+slos:
+  - id: availability
+    sli: http-errors
+    target: 99.9
+  - id: latency-p99
+    sli: http-latency
+    target: 99
+    window:
+      type: rolling
+      duration: 7d
+alerts:
+  - id: fast-burn
+    kind: symptom
+    severity: critical
+    action: page
+    route: pagerduty:payments-oncall
+    escalation:
+      ack_timeout: 10m
+      next: pagerduty:payments-lead
+    condition:
+      type: burn-rate
+      slo: availability
+      windows:
+        - {long: 1h, short: 5m, rate: 14.4}
+    runbook: checkout-errors
+  - id: slow-burn
+    kind: symptom
+    severity: warning
+    action: ticket
+    route: slack:#payments
+    condition:
+      type: burn-rate
+      slo: availability
+      windows:
+        - {long: 3d, short: 6h, rate: 1}
+runbooks:
+  - id: checkout-errors
+    alerts: [fast-burn]
+    sections: [symptoms, impact, checks, mitigation, escalation, rollback]
+    todo: [add dependency status page links]
+rollout:
+  strategy: canary
+  stages:
+    - {weight: 5, min_duration: 15m}
+    - {weight: 50, min_duration: 30m}
+    - {weight: 100}
+  promote:
+    - {slo: availability, condition: burn rate below 1}
+  kill:
+    - {slo: availability, condition: burn rate above 14.4}
+  rollback: redeploy previous release
+assumptions:
+  - id: peak-traffic
+    text: Peak traffic is under 500 rps
+    confidence: medium
+open_decisions:
+  - id: latency-target
+    question: Is 99% under the p99 threshold acceptable for the pay route?
+    owner: payments

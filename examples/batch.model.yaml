@@ -1,0 +1,33 @@
+apiVersion: launchready.dev/v1alpha1
+service:
+  name: nightly-reconcile
+  owner: finance-eng
+  tier: tier-3
+slis:
+  - id: run-success
+    type: custom
+    raw:
+      prometheus: sum(job_success) / sum(job_runs)
+slos:
+  - id: reliable-runs
+    sli: run-success
+    target: 95
+    window:
+      type: calendar
+      duration: 30d
+alerts:
+  - id: missed-run
+    kind: symptom
+    severity: warning
+    action: ticket
+    route: email:finance-eng@example.com
+    hours:
+      schedule: business-hours
+      timezone: Europe/Madrid
+    condition:
+      type: threshold
+      expr: time() - job_last_success > 90000
+assumptions:
+  - id: single-run
+    text: The job runs once per day
+    confidence: high
