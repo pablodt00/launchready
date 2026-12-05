@@ -1,0 +1,32 @@
+apiVersion: launchready.dev/v1alpha1
+service:
+  name: invoice-consumer
+  owner: billing
+  tier: tier-2
+slis:
+  - id: freshness
+    type: freshness
+    signal: messaging.process.duration
+    good: message age < 5m
+    total: all messages
+slos:
+  - id: fresh-messages
+    sli: freshness
+    target: 99
+alerts:
+  - id: backlog
+    kind: cause
+    severity: warning
+    action: notify
+    route: slack:#billing
+    condition:
+      type: threshold
+      expr: queue_depth > 10000 for 15m
+rollout:
+  strategy: blue-green
+  stages:
+    - weight: 100
+  promote:
+    - slo: fresh-messages
+  kill:
+    - slo: fresh-messages

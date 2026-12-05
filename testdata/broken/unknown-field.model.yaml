@@ -1,0 +1,6 @@
+apiVersion: launchready.dev/v1alpha1
+service:
+  name: x
+  owner: y
+  tier: tier-1
+  colour: red
